@@ -312,6 +312,11 @@ export const literalProcessor: Processor<schemas.$ZodLiteral> = (schema, ctx, js
       if (handleUnrepresentable(schema, ctx, json, params, "BigInt literals cannot be represented in JSON Schema"))
         return;
       vals.push(Number(val));
+    } else if (typeof val === "number" && !Number.isFinite(val)) {
+      // NaN and ±Infinity have no JSON representation
+      if (handleUnrepresentable(schema, ctx, json, params, "Non-finite number literals cannot be represented in JSON Schema"))
+        return;
+      // otherwise do not add to vals
     } else {
       vals.push(val);
     }
@@ -332,7 +337,11 @@ export const literalProcessor: Processor<schemas.$ZodLiteral> = (schema, ctx, js
     if (vals.every((v) => typeof v === "number")) json.type = "number";
     if (vals.every((v) => typeof v === "string")) json.type = "string";
     if (vals.every((v) => typeof v === "boolean")) json.type = "boolean";
-    if (vals.every((v) => v === null)) json.type = "null";
+    if (vals.every((v) => v === null)) {
+      // OpenAPI 3.0 has no null type
+      if (ctx.target === "openapi-3.0") return nullProcessor(schema as any, ctx, json, params);
+      json.type = "null";
+    }
     json.enum = vals;
   }
 };

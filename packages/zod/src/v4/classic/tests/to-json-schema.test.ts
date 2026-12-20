@@ -378,6 +378,41 @@ describe("toJSONSchema", () => {
     `);
   });
 
+  test("non-finite number literals", () => {
+    // NaN and ±Infinity have no JSON representation, same as z.nan()
+    expect(() => z.toJSONSchema(z.literal(Number.NaN))).toThrow(
+      "Non-finite number literals cannot be represented in JSON Schema"
+    );
+    expect(() => z.toJSONSchema(z.literal(Number.POSITIVE_INFINITY))).toThrow(
+      "Non-finite number literals cannot be represented in JSON Schema"
+    );
+    expect(() => z.toJSONSchema(z.literal(Number.NEGATIVE_INFINITY))).toThrow(
+      "Non-finite number literals cannot be represented in JSON Schema"
+    );
+
+    // a non-finite member taints a multi-value literal too
+    expect(() => z.toJSONSchema(z.literal([1, Number.NaN]))).toThrow(
+      "Non-finite number literals cannot be represented in JSON Schema"
+    );
+
+    // finite literals are unaffected
+    expect(z.toJSONSchema(z.literal(42))).toMatchObject({ type: "number", const: 42 });
+
+    // unrepresentable: "any" drops the non-finite value instead of emitting an invalid const
+    const anyJson = z.toJSONSchema(z.literal(Number.NaN), { unrepresentable: "any" });
+    expect(anyJson.const).toBeUndefined();
+    expect(anyJson.enum).toBeUndefined();
+  });
+
+  test("duplicate null literals openapi-3.0", () => {
+    // a multi-value all-null literal must use the nullable form, not type: "null"
+    expect(z.toJSONSchema(z.literal([null, null]), { target: "openapi-3.0" })).toEqual({
+      type: "string",
+      nullable: true,
+      enum: [null],
+    });
+  });
+
   test("string formats", () => {
     expect(z.toJSONSchema(z.string().email())).toMatchInlineSnapshot(`
       {
